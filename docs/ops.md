@@ -91,7 +91,24 @@ Yang script lakukan:
 
 ---
 
-## 2. Scrape mingguan via worker
+## 2. Trigger scrape ad-hoc dari UI
+
+`/targets` → tombol **"Run now"** per baris.
+
+- **Default (inline)**: route `/jobs/run/:targetId` memanggil
+  `ScrapeService.run()` langsung, lalu redirect ke `/jobs?ran=<jobId>`.
+  Tidak butuh `npm run worker` — cocok untuk demo. Banner di `/jobs`
+  menampilkan ringkasan (found / accepted / status).
+- **Mode queue**: tambahkan `?mode=queue` di URL (mis. `/jobs/run/12?mode=queue`)
+  untuk enqueue ke BullMQ. Worker (`npm run worker`) harus running supaya
+  job benar-benar diproses.
+
+> Catatan: scrape inline blocking — request browser tertahan ~5–15 detik
+> per target (network call ke marketplace). Itu wajar; jangan refresh.
+
+---
+
+## 3. Scrape mingguan via worker
 
 Mode produksi (bukan demo):
 
@@ -111,7 +128,7 @@ npm run schedule:report
 
 ---
 
-## 3. Hapus data demo
+## 4. Hapus data demo
 
 Kalau perlu reset bersih sebelum demo ulang:
 

@@ -1,4 +1,3 @@
-import { redirect } from "react-router";
 import type { Route } from "./+types/run";
 import { ScrapeService } from "~/lib/services/scrape.service";
 import { getScrapeQueue } from "~/lib/queue";
@@ -6,34 +5,68 @@ import { getScrapeQueue } from "~/lib/queue";
 /**
  * Trigger satu scrape target.
  *
- * Default-nya **inline**: panggil `ScrapeService.run()` langsung → bikin row
- * `scrape_jobs`, fetch dari marketplace, persist listings, lalu redirect ke
- * `/jobs`. Tidak butuh worker BullMQ — cocok untuk demo & ad-hoc trigger
- * dari UI.
+ * Dipanggil oleh `<RunNowButton />` via `fetcher.Form` (POST). Mengembalikan
+ * JSON {@link RunResponse} — tidak redirect — supaya caller bisa update UI
+ * inline tanpa pindah halaman.
  *
- * Tambahkan `?mode=queue` di URL kalau ingin enqueue ke BullMQ (worker
- * harus running). Berguna untuk skenario produksi.
+ * Mode (URL search param `mode`):
+ *  - `inline` (default): panggil `ScrapeService.run()` langsung. Tidak butuh
+ *    worker BullMQ. Cocok untuk demo & ad-hoc trigger dari UI.
+ *  - `queue`: enqueue ke BullMQ. Worker (`npm run worker`) harus running.
+ *
+ * GET (loader) memberi response yang sama → bisa di-curl untuk debugging.
  */
 
 type Mode = "inline" | "queue";
+
+export type RunResponse =
+  | {
+      ok: true;
+      mode: Mode;
+      jobId: number;
+      itemsAccepted: number;
+      completedAt: number;
+    }
+  | {
+      ok: false;
+      mode: Mode;
+      error: string;
+      completedAt: number;
+    };
 
 function pickMode(url: URL): Mode {
   return url.searchParams.get("mode") === "queue" ? "queue" : "inline";
 }
 
-async function trigger(targetId: number, mode: Mode): Promise<Response> {
+async function trigger(targetIdRaw: unknown, mode: Mode): Promise<RunResponse> {
+  const targetId = Number(targetIdRaw);
   if (!Number.isFinite(targetId) || targetId <= 0) {
-    throw new Response("Invalid target id", { status: 400 });
+    return { ok: false, mode, error: "Target id tidak valid", completedAt: Date.now() };
   }
 
   if (mode === "queue") {
-    const queue = getScrapeQueue();
-    await queue.add(
-      "scrape",
-      { targetId, triggeredBy: "manual" },
-      { removeOnComplete: 100, removeOnFail: 100, attempts: 2 }
-    );
-    return redirect("/jobs?queued=1");
+    try {
+      const queue = getScrapeQueue();
+      const job = await queue.add(
+        "scrape",
+        { targetId, triggeredBy: "manual" },
+        { removeOnComplete: 100, removeOnFail: 100, attempts: 2 }
+      );
+      return {
+        ok: true,
+        mode,
+        jobId: Number(job.id ?? 0),
+        itemsAccepted: 0,
+        completedAt: Date.now(),
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        mode,
+        error: err instanceof Error ? err.message : String(err),
+        completedAt: Date.now(),
+      };
+    }
   }
 
   try {
@@ -41,21 +74,27 @@ async function trigger(targetId: number, mode: Mode): Promise<Response> {
       targetId,
       triggeredBy: "manual",
     });
-    return redirect(`/jobs?ran=${result.jobId}`);
+    return {
+      ok: true,
+      mode,
+      jobId: result.jobId,
+      itemsAccepted: result.itemsAccepted,
+      completedAt: Date.now(),
+    };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return redirect(`/jobs?error=${encodeURIComponent(msg)}`);
+    return {
+      ok: false,
+      mode,
+      error: err instanceof Error ? err.message : String(err),
+      completedAt: Date.now(),
+    };
   }
 }
 
-export async function loader({ params, request }: Route.LoaderArgs) {
-  const targetId = Number(params.targetId);
-  const mode = pickMode(new URL(request.url));
-  return trigger(targetId, mode);
+export async function action({ params, request }: Route.ActionArgs): Promise<RunResponse> {
+  return trigger(params.targetId, pickMode(new URL(request.url)));
 }
 
-export async function action({ params, request }: Route.ActionArgs) {
-  const targetId = Number(params.targetId);
-  const mode = pickMode(new URL(request.url));
-  return trigger(targetId, mode);
+export async function loader({ params, request }: Route.LoaderArgs): Promise<RunResponse> {
+  return trigger(params.targetId, pickMode(new URL(request.url)));
 }

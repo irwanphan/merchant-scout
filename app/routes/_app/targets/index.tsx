@@ -5,6 +5,7 @@ import { PageHeader } from "~/components/layout/page-header";
 import { Button } from "~/components/ui/button";
 import { Badge } from "~/components/ui/badge";
 import { DataTable, type ColumnDef } from "~/components/data-table/data-table";
+import { RunNowButton } from "~/components/scrape/run-now-button";
 import { format } from "date-fns";
 
 export async function loader(_args: Route.LoaderArgs) {
@@ -60,13 +61,7 @@ const columns: ColumnDef<Row>[] = [
     key: "actions",
     header: "",
     align: "right",
-    accessor: (r) => (
-      <Link to={`/jobs/run/${r.id}`}>
-        <Button size="sm" variant="secondary">
-          Run now
-        </Button>
-      </Link>
-    ),
+    accessor: (r) => <RunNowButton targetId={r.id} />,
   },
 ];
 

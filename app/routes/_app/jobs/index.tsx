@@ -1,4 +1,3 @@
-import { Link } from "react-router";
 import { format } from "date-fns";
 import type { Route } from "./+types/index";
 import { db } from "~/lib/db";
@@ -7,7 +6,7 @@ import { desc, eq } from "drizzle-orm";
 import { PageHeader } from "~/components/layout/page-header";
 import { Badge } from "~/components/ui/badge";
 import { DataTable, type ColumnDef } from "~/components/data-table/data-table";
-import { Button } from "~/components/ui/button";
+import { RunNowButton } from "~/components/scrape/run-now-button";
 
 type FlashKind = "ran" | "queued" | "error";
 interface Flash {
@@ -95,13 +94,7 @@ const columns: ColumnDef<Row>[] = [
     header: "",
     align: "right",
     accessor: (r) =>
-      r.target ? (
-        <Link to={`/jobs/run/${r.target.id ?? ""}`}>
-          <Button size="sm" variant="ghost">
-            Re-run
-          </Button>
-        </Link>
-      ) : null,
+      r.target ? <RunNowButton targetId={r.target.id} variant="ghost" idleLabel="Re-run" /> : null,
   },
 ];
 

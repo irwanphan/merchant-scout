@@ -7,6 +7,7 @@ export default [
     index("routes/_app/dashboard.tsx"),
     route("products", "routes/_app/products/index.tsx"),
     route("products/new", "routes/_app/products/new.tsx"),
+    route("products/import", "routes/_app/products/import.tsx"),
     route("products/:id", "routes/_app/products/detail.tsx"),
     route("stores", "routes/_app/stores/index.tsx"),
     route("stores/new", "routes/_app/stores/new.tsx"),

@@ -14,6 +14,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx scripts/seed.ts",
+    "db:seed-listings": "tsx scripts/seed-listings.ts",
+    "demo:seed-real": "tsx scripts/seed-real-stores.ts",
     "schedule:scrape": "tsx scripts/schedule.ts scrape",
     "schedule:report": "tsx scripts/schedule.ts report",
     "infra:up": "docker compose up -d",

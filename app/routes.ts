@@ -18,6 +18,8 @@ export default [
     route("jobs/run/:targetId", "routes/_app/jobs/run.tsx"),
     route("listings", "routes/_app/listings/index.tsx"),
     route("reports", "routes/_app/reports/index.tsx"),
+    route("reports/generate", "routes/_app/reports/generate.tsx"),
+    route("reports/download/:id", "routes/_app/reports/download.tsx"),
     route("settings", "routes/_app/settings/index.tsx"),
   ]),
 ] satisfies RouteConfig;

@@ -1,0 +1,24 @@
+# Daftar URL toko marketplace untuk demo end-to-end.
+# Dipakai oleh: npm run demo:seed-real
+#
+# Format:
+#   - Satu URL per baris.
+#   - Baris yang diawali '#' (atau kosong) diabaikan.
+#   - Hanya hostname Tokopedia yang didukung saat ini.
+#     (Shopee/Blibli/Lazada importer menyusul — lihat StoreImporterRegistry.)
+#
+# Tip memilih toko untuk demo:
+#   - Pakai 1-2 Official Store brand sebagai baseline harga "benar"
+#     (mis. https://www.tokopedia.com/adata-official).
+#   - Tambahkan 3-5 dealer/reseller nyata supaya distribusi harga cukup
+#     menghasilkan IQR outlier / below_min_guard yang reportable.
+#
+# Setelah file ini diisi:
+#   npm run demo:seed-real -- --cleanup
+#
+# Atau jalankan ad-hoc tanpa file:
+#   npm run demo:seed-real -- https://www.tokopedia.com/adata-official \
+#                              https://www.tokopedia.com/kingston-official
+
+# https://www.tokopedia.com/adata-official
+# https://www.tokopedia.com/kingston-official

@@ -11,6 +11,7 @@ export default [
     route("products/:id", "routes/_app/products/detail.tsx"),
     route("stores", "routes/_app/stores/index.tsx"),
     route("stores/new", "routes/_app/stores/new.tsx"),
+    route("stores/import", "routes/_app/stores/import.tsx"),
     route("targets", "routes/_app/targets/index.tsx"),
     route("targets/new", "routes/_app/targets/new.tsx"),
     route("jobs", "routes/_app/jobs/index.tsx"),

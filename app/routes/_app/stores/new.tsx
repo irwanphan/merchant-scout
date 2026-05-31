@@ -1,18 +1,23 @@
 import { useEffect, useState } from "react";
-import { Form, Link, redirect, useFetcher, useNavigation } from "react-router";
+import { Form, redirect, useFetcher, useNavigation } from "react-router";
 import { z } from "zod";
 import type { Route } from "./+types/new";
 import { db } from "~/lib/db";
 import { stores } from "~/lib/db/schema";
 import { PageHeader } from "~/components/layout/page-header";
-import { Card, CardBody, CardFooter, CardHeader } from "~/components/ui/card";
-import { Field, Input, Select } from "~/components/ui/input";
+import { Card, CardBody, CardHeader } from "~/components/ui/card";
+import { Input } from "~/components/ui/input";
 import { Button } from "~/components/ui/button";
-import { STORE_TIERS, STORE_TIER_LABELS } from "~/lib/constants";
+import { STORE_TIERS } from "~/lib/constants";
+import {
+  StoreFormFields,
+  emptyStoreForm,
+  type StoreFieldErrors,
+  type StoreFormState,
+} from "~/components/forms/store-form";
 import type { StoreImportResponse } from "./import";
 
-type FieldErrors = Partial<Record<keyof FormState, string[]>>;
-type ActionResult = { errors: FieldErrors; formError?: string };
+type ActionResult = { errors: StoreFieldErrors; formError?: string };
 
 export async function loader(_args: Route.LoaderArgs) {
   const list = await db.query.marketplaces.findMany({
@@ -35,7 +40,7 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
   const form = await request.formData();
   const parsed = schema.safeParse(Object.fromEntries(form));
   if (!parsed.success) {
-    return { errors: parsed.error.flatten().fieldErrors as FieldErrors };
+    return { errors: parsed.error.flatten().fieldErrors as StoreFieldErrors };
   }
   const data = parsed.data;
   try {
@@ -70,36 +75,13 @@ function isUniqueViolation(err: unknown, constraint?: string): boolean {
   return constraint ? cause.constraint_name === constraint : true;
 }
 
-interface FormState {
-  marketplaceId: string;
-  externalId: string;
-  slug: string;
-  name: string;
-  url: string;
-  tier: (typeof STORE_TIERS)[number];
-  note: string;
-}
-
-const emptyForm: FormState = {
-  marketplaceId: "",
-  externalId: "",
-  slug: "",
-  name: "",
-  url: "",
-  tier: "regular",
-  note: "",
-};
-
 export default function NewStore({ loaderData, actionData }: Route.ComponentProps) {
   const nav = useNavigation();
   const importer = useFetcher<StoreImportResponse>();
   const isSubmitting = nav.state === "submitting";
   const isImporting = importer.state !== "idle";
-  const errors = actionData?.errors ?? {};
-  const formError = actionData?.formError;
-  const fieldError = (key: keyof FormState): string | undefined => errors[key]?.[0];
 
-  const [form, setForm] = useState<FormState>(emptyForm);
+  const [form, setForm] = useState<StoreFormState>(emptyStoreForm);
   const [importMeta, setImportMeta] = useState<{
     imageUrl?: string | null;
     location?: string | null;
@@ -108,7 +90,7 @@ export default function NewStore({ loaderData, actionData }: Route.ComponentProp
     warnings?: string[];
   } | null>(null);
 
-  const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
+  const onChange = <K extends keyof StoreFormState>(key: K, value: StoreFormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
 
   useEffect(() => {
@@ -148,122 +130,15 @@ export default function NewStore({ loaderData, actionData }: Route.ComponentProp
       />
 
       <Form method="post">
-        <Card>
-          <CardHeader title="Detail store" />
-          <CardBody className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {formError && (
-              <div className="md:col-span-2 rounded-md border border-[var(--color-danger)] bg-red-50 px-3 py-2 text-sm text-[var(--color-danger)]">
-                {formError}
-              </div>
-            )}
-            <Field
-              label="Marketplace"
-              htmlFor="marketplaceId"
-              required
-              error={fieldError("marketplaceId")}
-            >
-              <Select
-                id="marketplaceId"
-                name="marketplaceId"
-                required
-                value={form.marketplaceId}
-                onChange={(e) => set("marketplaceId", e.target.value)}
-              >
-                <option value="">-- pilih --</option>
-                {loaderData.marketplaces.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Tier" htmlFor="tier" required error={fieldError("tier")}>
-              <Select
-                id="tier"
-                name="tier"
-                required
-                value={form.tier}
-                onChange={(e) => set("tier", e.target.value as FormState["tier"])}
-              >
-                {STORE_TIERS.map((t) => (
-                  <option key={t} value={t}>
-                    {STORE_TIER_LABELS[t]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Nama toko" htmlFor="name" required error={fieldError("name")}>
-              <Input
-                id="name"
-                name="name"
-                required
-                placeholder="Adata Official Store"
-                value={form.name}
-                onChange={(e) => set("name", e.target.value)}
-              />
-            </Field>
-            <Field
-              label="External ID"
-              htmlFor="externalId"
-              required
-              hint="ID toko di marketplace (mis. shopid Shopee, merchantCode Blibli). Tokopedia: pakai slug bila ID numerik tidak ada."
-              error={fieldError("externalId")}
-            >
-              <Input
-                id="externalId"
-                name="externalId"
-                required
-                value={form.externalId}
-                onChange={(e) => set("externalId", e.target.value)}
-              />
-            </Field>
-            <Field
-              label="Slug"
-              htmlFor="slug"
-              hint="Untuk Tokopedia/Lazada — bagian URL toko"
-              error={fieldError("slug")}
-            >
-              <Input
-                id="slug"
-                name="slug"
-                placeholder="adata-official"
-                value={form.slug}
-                onChange={(e) => set("slug", e.target.value)}
-              />
-            </Field>
-            <Field label="URL toko" htmlFor="url" error={fieldError("url")}>
-              <Input
-                id="url"
-                name="url"
-                type="url"
-                placeholder="https://..."
-                value={form.url}
-                onChange={(e) => set("url", e.target.value)}
-              />
-            </Field>
-            <div className="md:col-span-2">
-              <Field label="Catatan" htmlFor="note" error={fieldError("note")}>
-                <Input
-                  id="note"
-                  name="note"
-                  placeholder="Opsional"
-                  value={form.note}
-                  onChange={(e) => set("note", e.target.value)}
-                />
-              </Field>
-            </div>
-          </CardBody>
-          <CardFooter>
-            <Link to="/stores">
-              <Button variant="secondary" type="button">
-                Batal
-              </Button>
-            </Link>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Menyimpan…" : "Simpan"}
-            </Button>
-          </CardFooter>
-        </Card>
+        <StoreFormFields
+          value={form}
+          onChange={onChange}
+          marketplaces={loaderData.marketplaces}
+          errors={actionData?.errors}
+          formError={actionData?.formError}
+          isSubmitting={isSubmitting}
+          cancelHref="/stores"
+        />
       </Form>
     </div>
   );

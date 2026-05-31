@@ -8,7 +8,6 @@ import { Button } from "~/components/ui/button";
 import { Badge } from "~/components/ui/badge";
 import { DataTable, type ColumnDef } from "~/components/data-table/data-table";
 import { formatIDR } from "~/lib/utils";
-import type { Product } from "~/lib/db/schema";
 
 export async function loader(_args: Route.LoaderArgs) {
   const rows = await db.query.products.findMany({
@@ -21,7 +20,18 @@ export async function loader(_args: Route.LoaderArgs) {
 type Row = Awaited<ReturnType<typeof loader>>["rows"][number];
 
 const columns: ColumnDef<Row>[] = [
-  { key: "name", header: "Produk", accessor: (r) => <span className="font-medium">{r.name}</span> },
+  {
+    key: "name",
+    header: "Produk",
+    accessor: (r) => (
+      <Link
+        to={`/products/${r.id}`}
+        className="font-medium text-[var(--color-text)] hover:text-[var(--color-brand)] hover:underline"
+      >
+        {r.name}
+      </Link>
+    ),
+  },
   { key: "sku", header: "SKU", accessor: (r) => <code className="text-xs">{r.sku}</code> },
   {
     key: "brand",
@@ -44,6 +54,19 @@ const columns: ColumnDef<Row>[] = [
     header: "Status",
     accessor: (r) => (
       <Badge tone={r.isActive ? "success" : "neutral"}>{r.isActive ? "Aktif" : "Nonaktif"}</Badge>
+    ),
+  },
+  {
+    key: "actions",
+    header: "",
+    align: "right",
+    accessor: (r) => (
+      <Link
+        to={`/products/${r.id}/edit`}
+        className="text-xs font-medium text-[var(--color-brand)] hover:underline"
+      >
+        Edit
+      </Link>
     ),
   },
 ];

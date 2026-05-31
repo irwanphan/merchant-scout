@@ -19,7 +19,18 @@ export async function loader(_args: Route.LoaderArgs) {
 type Row = Awaited<ReturnType<typeof loader>>["rows"][number];
 
 const columns: ColumnDef<Row>[] = [
-  { key: "name", header: "Store", accessor: (r) => <span className="font-medium">{r.name}</span> },
+  {
+    key: "name",
+    header: "Store",
+    accessor: (r) => (
+      <Link
+        to={`/stores/${r.id}/edit`}
+        className="font-medium text-[var(--color-text)] hover:text-[var(--color-brand)] hover:underline"
+      >
+        {r.name}
+      </Link>
+    ),
+  },
   {
     key: "marketplace",
     header: "Marketplace",
@@ -48,6 +59,19 @@ const columns: ColumnDef<Row>[] = [
     header: "Aktif",
     accessor: (r) => (
       <Badge tone={r.isActive ? "success" : "neutral"}>{r.isActive ? "Ya" : "Tidak"}</Badge>
+    ),
+  },
+  {
+    key: "actions",
+    header: "",
+    align: "right",
+    accessor: (r) => (
+      <Link
+        to={`/stores/${r.id}/edit`}
+        className="text-xs font-medium text-[var(--color-brand)] hover:underline"
+      >
+        Edit
+      </Link>
     ),
   },
 ];

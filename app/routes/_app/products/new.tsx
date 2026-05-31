@@ -1,17 +1,22 @@
 import { useEffect, useState } from "react";
-import { Form, Link, redirect, useFetcher, useNavigation } from "react-router";
+import { Form, redirect, useFetcher, useNavigation } from "react-router";
 import { z } from "zod";
 import type { Route } from "./+types/new";
 import { db } from "~/lib/db";
 import { products } from "~/lib/db/schema";
 import { PageHeader } from "~/components/layout/page-header";
-import { Card, CardBody, CardFooter, CardHeader } from "~/components/ui/card";
-import { Field, Input, Select } from "~/components/ui/input";
+import { Card, CardBody, CardHeader } from "~/components/ui/card";
+import { Input } from "~/components/ui/input";
 import { Button } from "~/components/ui/button";
+import {
+  ProductFormFields,
+  emptyProductForm,
+  type ProductFieldErrors,
+  type ProductFormState,
+} from "~/components/forms/product-form";
 import type { ImportResponse } from "./import";
 
-type FieldErrors = Partial<Record<keyof FormState, string[]>>;
-type ActionResult = { errors: FieldErrors; formError?: string };
+type ActionResult = { errors: ProductFieldErrors; formError?: string };
 
 export async function loader(_args: Route.LoaderArgs) {
   const [brandRows, categoryRows] = await Promise.all([
@@ -37,7 +42,7 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
   const form = await request.formData();
   const parsed = schema.safeParse(Object.fromEntries(form));
   if (!parsed.success) {
-    return { errors: parsed.error.flatten().fieldErrors as FieldErrors };
+    return { errors: parsed.error.flatten().fieldErrors as ProductFieldErrors };
   }
   const data = parsed.data;
   try {
@@ -76,40 +81,13 @@ function isUniqueViolation(err: unknown, constraint?: string): boolean {
   return constraint ? cause.constraint_name === constraint : true;
 }
 
-interface FormState {
-  name: string;
-  sku: string;
-  variant: string;
-  brandId: string;
-  categoryId: string;
-  keywords: string;
-  referencePrice: string;
-  minPrice: string;
-  maxPrice: string;
-}
-
-const emptyForm: FormState = {
-  name: "",
-  sku: "",
-  variant: "",
-  brandId: "",
-  categoryId: "",
-  keywords: "",
-  referencePrice: "",
-  minPrice: "",
-  maxPrice: "",
-};
-
 export default function NewProduct({ loaderData, actionData }: Route.ComponentProps) {
   const nav = useNavigation();
   const importer = useFetcher<ImportResponse>();
   const isSubmitting = nav.state === "submitting";
   const isImporting = importer.state !== "idle";
-  const errors = actionData?.errors ?? {};
-  const formError = actionData?.formError;
-  const fieldError = (key: keyof FormState): string | undefined => errors[key]?.[0];
 
-  const [form, setForm] = useState<FormState>(emptyForm);
+  const [form, setForm] = useState<ProductFormState>(emptyProductForm);
   const [importMeta, setImportMeta] = useState<{
     brandName?: string | null;
     categoryName?: string | null;
@@ -120,7 +98,7 @@ export default function NewProduct({ loaderData, actionData }: Route.ComponentPr
     warnings?: string[];
   } | null>(null);
 
-  const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
+  const onChange = <K extends keyof ProductFormState>(key: K, value: ProductFormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
 
   useEffect(() => {
@@ -153,6 +131,15 @@ export default function NewProduct({ loaderData, actionData }: Route.ComponentPr
   const importError =
     importer.data && !importer.data.ok ? importer.data.error : undefined;
 
+  const brandHint =
+    importMeta?.brandName && !form.brandId
+      ? `Marketplace bilang brand: "${importMeta.brandName}" — tambahkan di seed kalau belum ada`
+      : undefined;
+  const categoryHint =
+    importMeta?.categoryName && !form.categoryId
+      ? `Hint dari marketplace: "${importMeta.categoryName}"`
+      : undefined;
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -168,177 +155,18 @@ export default function NewProduct({ loaderData, actionData }: Route.ComponentPr
       />
 
       <Form method="post">
-        <Card>
-          <CardHeader title="Detail produk" />
-          <CardBody className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {formError && (
-              <div className="md:col-span-2 rounded-md border border-[var(--color-danger)] bg-red-50 px-3 py-2 text-sm text-[var(--color-danger)]">
-                {formError}
-              </div>
-            )}
-            <Field
-              label="Nama produk"
-              htmlFor="name"
-              required
-              error={fieldError("name")}
-            >
-              <Input
-                id="name"
-                name="name"
-                value={form.name}
-                onChange={(e) => set("name", e.target.value)}
-                placeholder="Adata Legend 800 1TB"
-                required
-              />
-            </Field>
-            <Field label="SKU" htmlFor="sku" required error={fieldError("sku")}>
-              <Input
-                id="sku"
-                name="sku"
-                value={form.sku}
-                onChange={(e) => set("sku", e.target.value)}
-                placeholder="ADT-LGD800-1T"
-                required
-              />
-            </Field>
-            <Field
-              label="Brand"
-              htmlFor="brandId"
-              required
-              error={fieldError("brandId")}
-              hint={
-                importMeta?.brandName && !form.brandId
-                  ? `Marketplace bilang brand: "${importMeta.brandName}" — tambahkan di seed kalau belum ada`
-                  : undefined
-              }
-            >
-              <Select
-                id="brandId"
-                name="brandId"
-                required
-                value={form.brandId}
-                onChange={(e) => set("brandId", e.target.value)}
-              >
-                <option value="">-- pilih --</option>
-                {loaderData.brands.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field
-              label="Kategori"
-              htmlFor="categoryId"
-              required
-              error={fieldError("categoryId")}
-              hint={
-                importMeta?.categoryName && !form.categoryId
-                  ? `Hint dari marketplace: "${importMeta.categoryName}"`
-                  : undefined
-              }
-            >
-              <Select
-                id="categoryId"
-                name="categoryId"
-                required
-                value={form.categoryId}
-                onChange={(e) => set("categoryId", e.target.value)}
-              >
-                <option value="">-- pilih --</option>
-                {loaderData.categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field
-              label="Variant"
-              htmlFor="variant"
-              hint="Opsional, mis. 1TB / 2TB"
-              error={fieldError("variant")}
-            >
-              <Input
-                id="variant"
-                name="variant"
-                value={form.variant}
-                onChange={(e) => set("variant", e.target.value)}
-                placeholder="1TB"
-              />
-            </Field>
-            <Field
-              label="Keywords"
-              htmlFor="keywords"
-              hint="Pisahkan dengan koma. Untuk filter judul listing."
-              error={fieldError("keywords")}
-            >
-              <Input
-                id="keywords"
-                name="keywords"
-                value={form.keywords}
-                onChange={(e) => set("keywords", e.target.value)}
-                placeholder="Adata, Legend 800, NVMe"
-              />
-            </Field>
-            <Field
-              label="Harga referensi (IDR)"
-              htmlFor="referencePrice"
-              error={fieldError("referencePrice")}
-            >
-              <Input
-                id="referencePrice"
-                name="referencePrice"
-                type="number"
-                min="0"
-                value={form.referencePrice}
-                onChange={(e) => set("referencePrice", e.target.value)}
-              />
-            </Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field
-                label="Min wajar"
-                htmlFor="minPrice"
-                hint="Filter listing tipu-tipu (terlalu murah)"
-                error={fieldError("minPrice")}
-              >
-                <Input
-                  id="minPrice"
-                  name="minPrice"
-                  type="number"
-                  min="0"
-                  value={form.minPrice}
-                  onChange={(e) => set("minPrice", e.target.value)}
-                />
-              </Field>
-              <Field
-                label="Max wajar"
-                htmlFor="maxPrice"
-                hint="Filter listing keliru (terlalu mahal)"
-                error={fieldError("maxPrice")}
-              >
-                <Input
-                  id="maxPrice"
-                  name="maxPrice"
-                  type="number"
-                  min="0"
-                  value={form.maxPrice}
-                  onChange={(e) => set("maxPrice", e.target.value)}
-                />
-              </Field>
-            </div>
-          </CardBody>
-          <CardFooter>
-            <Link to="/products">
-              <Button variant="secondary" type="button">
-                Batal
-              </Button>
-            </Link>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Menyimpan…" : "Simpan"}
-            </Button>
-          </CardFooter>
-        </Card>
+        <ProductFormFields
+          value={form}
+          onChange={onChange}
+          brands={loaderData.brands}
+          categories={loaderData.categories}
+          errors={actionData?.errors}
+          formError={actionData?.formError}
+          brandHint={brandHint}
+          categoryHint={categoryHint}
+          isSubmitting={isSubmitting}
+          cancelHref="/products"
+        />
       </Form>
     </div>
   );
@@ -370,7 +198,11 @@ function ImportFromUrlCard({
         description="Tempel URL halaman produk Tokopedia, kita coba isi otomatis."
       />
       <CardBody>
-        <fetcher.Form method="post" action="/products/import" className="flex flex-col gap-3 sm:flex-row sm:items-start">
+        <fetcher.Form
+          method="post"
+          action="/products/import"
+          className="flex flex-col gap-3 sm:flex-row sm:items-start"
+        >
           <div className="flex-1">
             <Input
               name="url"

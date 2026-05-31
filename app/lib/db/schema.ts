@@ -354,9 +354,11 @@ export const listingSnapshotsRelations = relations(listingSnapshots, ({ one }) =
 
 export type Product = typeof products.$inferSelect;
 export type NewProduct = typeof products.$inferInsert;
+export type ProductCategory = typeof productCategories.$inferSelect;
 export type Brand = typeof brands.$inferSelect;
 export type Marketplace = typeof marketplaces.$inferSelect;
 export type Store = typeof stores.$inferSelect;
+export type NewStore = typeof stores.$inferInsert;
 export type Listing = typeof listings.$inferSelect;
 export type NewListing = typeof listings.$inferInsert;
 export type ScrapeTarget = typeof scrapeTargets.$inferSelect;

@@ -74,9 +74,14 @@ export default function ProductDetail({ loaderData }: Route.ComponentProps) {
         title={product.name}
         description={`${product.brand.name} • ${product.category.name} • SKU ${product.sku}`}
         actions={
-          <Link to="/products">
-            <Button variant="secondary">Kembali</Button>
-          </Link>
+          <div className="flex gap-2">
+            <Link to="/products">
+              <Button variant="secondary">Kembali</Button>
+            </Link>
+            <Link to={`/products/${product.id}/edit`}>
+              <Button>Edit</Button>
+            </Link>
+          </div>
         }
       />
       <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
